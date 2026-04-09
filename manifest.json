@@ -1,0 +1,19 @@
+{
+  "name": "Sand Game",
+  "short_name": "Sand Game",
+  "description": "A physics sandbox with elements and creatures",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06060e",
+  "theme_color": "#06060e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#06060e"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="80" fill="url(#bg)"/>
+
+  <!-- Sand pile — bottom rows -->
+  <rect x="176" y="348" width="32" height="32" rx="6" fill="#bfaa48"/>
+  <rect x="216" y="348" width="32" height="32" rx="6" fill="#c9b458"/>
+  <rect x="256" y="348" width="32" height="32" rx="6" fill="#c8aa50"/>
+  <rect x="296" y="348" width="32" height="32" rx="6" fill="#c9b458"/>
+  <rect x="336" y="348" width="32" height="32" rx="6" fill="#c9b248"/>
+
+  <!-- Sand pile — middle rows -->
+  <rect x="196" y="308" width="32" height="32" rx="6" fill="#d0b855"/>
+  <rect x="236" y="308" width="32" height="32" rx="6" fill="#c9b458"/>
+  <rect x="276" y="308" width="32" height="32" rx="6" fill="#d4bd60"/>
+  <rect x="316" y="308" width="32" height="32" rx="6" fill="#c9b458"/>
+
+  <!-- Sand pile — top -->
+  <rect x="216" y="268" width="32" height="32" rx="6" fill="#c9b248"/>
+  <rect x="256" y="258" width="32" height="32" rx="6" fill="#c9b458"/>
+  <rect x="296" y="268" width="32" height="32" rx="6" fill="#d0b855"/>
+
+  <!-- Water drops (left) -->
+  <circle cx="118" cy="308" r="24" fill="#3070e0" opacity="0.9"/>
+  <circle cx="148" cy="340" r="19" fill="#2060c8" opacity="0.85"/>
+
+  <!-- Fire particles (right) -->
+  <circle cx="412" cy="310" r="22" fill="#ff5010"/>
+  <circle cx="432" cy="280" r="16" fill="#ff8020" opacity="0.9"/>
+  <circle cx="418" cy="252" r="11" fill="#ffb030" opacity="0.75"/>
+
+  <!-- SAND label -->
+  <text x="256" y="472"
+        font-family="-apple-system,'Helvetica Neue',Arial,sans-serif"
+        font-size="60" font-weight="900" fill="#c9b458"
+        text-anchor="middle" letter-spacing="10">SAND</text>
+</svg>

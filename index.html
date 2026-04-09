@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Sand Game</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#06060e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sand Game">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    html,body{width:100%;height:100%;overflow:hidden;background:#06060e;touch-action:none;user-select:none;-webkit-user-select:none;font-family:-apple-system,'Segoe UI',sans-serif}
+    #app{display:flex;flex-direction:column;width:100%;height:100%;height:100dvh}
+    #header{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;padding-top:max(5px,env(safe-area-inset-top));background:#06060e;flex-shrink:0;border-bottom:1px solid #161626}
+    #header h1{font-size:.95rem;letter-spacing:3px;font-weight:900;color:#c9b458}
+    .hbtn{background:#12121c;border:1px solid #252538;color:#bbb;border-radius:7px;padding:4px 10px;font-size:.75rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:28px}
+    .hbtn:active{background:#22223a}
+    #canvas-wrap{flex:1;min-height:0;display:flex}
+    #canvas{display:block;touch-action:none;image-rendering:pixelated;width:100%;height:100%}
+    #toolbar{flex-shrink:0;background:#06060e;border-top:1px solid #161626;padding:4px 5px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
+    #elements{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-bottom:4px}
+    .el-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:7px;border:2px solid transparent;padding:3px 2px;cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:44px;transition:border-color .1s,transform .07s}
+    .el-btn .icon{font-size:1.1rem;line-height:1}
+    .el-btn .lbl{font-size:.5rem;font-weight:800;color:#fff;letter-spacing:.3px;text-shadow:0 1px 3px #000c;text-align:center}
+    .el-btn.active{border-color:#fff;transform:scale(1.05)}
+    .el-btn:active{transform:scale(.93)}
+    .c-btn{border-color:#2a1a4a!important}
+    .c-btn.active{border-color:#c080ff!important}
+    #bot{display:flex;align-items:center;gap:7px}
+    #bot label{font-size:.65rem;color:#666;white-space:nowrap}
+    #brushSize{flex:1;accent-color:#c9b458;height:18px}
+    #dot{width:12px;height:12px;border-radius:50%;background:#c9b458;flex-shrink:0;border:1px solid #333;transition:all .1s}
+    #flash{position:fixed;top:46px;left:50%;transform:translateX(-50%);background:#000d;color:#fff;padding:3px 12px;border-radius:18px;font-size:.72rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .35s;z-index:10;white-space:nowrap}
+
+    /* Menu overlay */
+    #menu-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}
+    #menu-overlay.open{opacity:1;pointer-events:all}
+    #menu-panel{background:#0d0d1a;border-radius:18px 18px 0 0;width:100%;max-height:88vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .28s cubic-bezier(.32,.72,0,1)}
+    #menu-overlay.open #menu-panel{transform:translateY(0)}
+    #menu-top{display:flex;align-items:center;padding:12px 14px 0;gap:8px;flex-shrink:0}
+    #menu-tabs{display:flex;gap:5px;flex:1}
+    .tab-btn{flex:1;padding:8px 6px;background:#1a1a2e;border:none;border-radius:9px;color:#777;font-size:.82rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
+    .tab-btn.active{background:#28285a;color:#fff}
+    #menu-close{background:none;border:none;color:#666;font-size:1.3rem;cursor:pointer;padding:4px 6px;-webkit-tap-highlight-color:transparent}
+    #menu-scroll{overflow-y:auto;flex:1;padding:14px;padding-bottom:max(18px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+    .tab-pane{display:none}
+    .tab-pane.active{display:block}
+
+    /* Guide combos */
+    .guide-title{font-size:.65rem;font-weight:900;color:#555;letter-spacing:2px;text-transform:uppercase;margin:14px 0 8px}
+    .combo-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+    .combo-card{background:#141422;border-radius:9px;padding:9px 10px;border-left:3px solid #2a2a4a}
+    .combo-em{font-size:1.3rem;line-height:1;margin-bottom:3px}
+    .combo-desc{font-size:.62rem;color:#888;margin-bottom:3px;line-height:1.3}
+    .combo-result{font-size:.68rem;color:#eee;font-weight:700}
+
+    /* Guide element cards */
+    .el-gc{display:flex;align-items:stretch;background:#111120;border-radius:9px;margin-bottom:5px;overflow:hidden}
+    .el-gc-strip{width:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;gap:2px;padding:4px 0}
+    .el-gc-strip .eicon{font-size:1.25rem}
+    .el-gc-strip .ename{font-size:.42rem;font-weight:900;color:#fff;letter-spacing:.4px;text-transform:uppercase;text-align:center}
+    .el-gc-body{padding:8px 9px;flex:1}
+    .el-gc-type{font-size:.55rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px}
+    .el-gc-desc{font-size:.66rem;color:#ccc;line-height:1.35;margin-bottom:4px}
+    .el-gc-by{font-size:.6rem;color:#666}
+    .el-gc-by b{color:#e87070}
+
+    /* Settings */
+    .set-group{margin-bottom:18px}
+    .set-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+    .set-label{font-size:.8rem;color:#ddd;font-weight:600}
+    .set-val{font-size:.75rem;color:#c9b458;font-weight:700;min-width:38px;text-align:right}
+    .set-hint{font-size:.6rem;color:#555;margin-top:3px;line-height:1.3}
+    .set-range{width:100%;accent-color:#c9b458;height:20px;margin:4px 0}
+    .toggle{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+    .toggle input{opacity:0;width:0;height:0;position:absolute}
+    .toggle-track{position:absolute;inset:0;background:#252535;border-radius:13px;cursor:pointer;transition:background .2s}
+    .toggle-track::before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:#555;border-radius:50%;transition:transform .2s,background .2s}
+    .toggle input:checked+.toggle-track{background:#3a2a7a}
+    .toggle input:checked+.toggle-track::before{transform:translateX(20px);background:#c9b458}
+    .seg{display:flex;gap:3px;background:#080812;border-radius:9px;padding:3px}
+    .seg-btn{flex:1;padding:7px 6px;background:transparent;border:none;border-radius:7px;color:#777;font-size:.75rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
+    .seg-btn.active{background:#252540;color:#fff}
+    #fps{position:fixed;top:44px;right:8px;background:#000b;color:#777;font-size:.65rem;padding:2px 7px;border-radius:5px;pointer-events:none;z-index:5;display:none;font-family:monospace}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <h1>SAND GAME</h1>
+    <div style="display:flex;gap:5px">
+      <button class="hbtn" id="pauseBtn">⏸</button>
+      <button class="hbtn" id="clearBtn">🗑 Clear</button>
+      <button class="hbtn" id="menuBtn">≡</button>
+    </div>
+  </div>
+  <div id="canvas-wrap"><canvas id="canvas"></canvas></div>
+  <div id="toolbar">
+    <div id="elements">
+      <button class="el-btn active" data-el="sand"      style="background:#2e2608"><span class="icon">🟡</span><span class="lbl">SAND</span></button>
+      <button class="el-btn"        data-el="water"     style="background:#07193a"><span class="icon">💧</span><span class="lbl">WATER</span></button>
+      <button class="el-btn"        data-el="stone"     style="background:#1a1a1e"><span class="icon">🪨</span><span class="lbl">STONE</span></button>
+      <button class="el-btn"        data-el="wood"      style="background:#271408"><span class="icon">🪵</span><span class="lbl">WOOD</span></button>
+      <button class="el-btn"        data-el="fire"      style="background:#350800"><span class="icon">🔥</span><span class="lbl">FIRE</span></button>
+      <button class="el-btn"        data-el="oil"       style="background:#1c1508"><span class="icon">🛢</span><span class="lbl">OIL</span></button>
+      <button class="el-btn"        data-el="lava"      style="background:#2e0800"><span class="icon">🌋</span><span class="lbl">LAVA</span></button>
+      <button class="el-btn"        data-el="ice"       style="background:#08202e"><span class="icon">🧊</span><span class="lbl">ICE</span></button>
+      <button class="el-btn"        data-el="snow"      style="background:#151c28"><span class="icon">❄️</span><span class="lbl">SNOW</span></button>
+      <button class="el-btn"        data-el="acid"      style="background:#081e00"><span class="icon">☣️</span><span class="lbl">ACID</span></button>
+      <button class="el-btn"        data-el="gunpowder" style="background:#181810"><span class="icon">💣</span><span class="lbl">POWDER</span></button>
+      <button class="el-btn"        data-el="steam"     style="background:#0e141a"><span class="icon">♨️</span><span class="lbl">STEAM</span></button>
+      <button class="el-btn"        data-el="plant"     style="background:#072007"><span class="icon">🌿</span><span class="lbl">PLANT</span></button>
+      <button class="el-btn"        data-el="vine"      style="background:#051a05"><span class="icon">🍃</span><span class="lbl">VINE</span></button>
+      <button class="el-btn"        data-el="fungus"    style="background:#1a0a1e"><span class="icon">🍄</span><span class="lbl">FUNGUS</span></button>
+      <button class="el-btn"        data-el="coral"     style="background:#2a0a10"><span class="icon">🪸</span><span class="lbl">CORAL</span></button>
+      <button class="el-btn"        data-el="moss"      style="background:#08180a"><span class="icon">🟢</span><span class="lbl">MOSS</span></button>
+      <button class="el-btn"        data-el="erase"     style="background:#0e0e0e"><span class="icon">✏️</span><span class="lbl">ERASE</span></button>
+      <button class="el-btn c-btn"  data-el="ant"       style="background:#1e0800"><span class="icon">🐜</span><span class="lbl">ANT</span></button>
+      <button class="el-btn c-btn"  data-el="fish"      style="background:#00101e"><span class="icon">🐟</span><span class="lbl">FISH</span></button>
+      <button class="el-btn c-btn"  data-el="bird"      style="background:#080818"><span class="icon">🐦</span><span class="lbl">BIRD</span></button>
+      <button class="el-btn c-btn"  data-el="bug"       style="background:#081000"><span class="icon">🐛</span><span class="lbl">BUG</span></button>
+      <button class="el-btn c-btn"  data-el="crab"      style="background:#1e0800"><span class="icon">🦀</span><span class="lbl">CRAB</span></button>
+      <button class="el-btn c-btn"  data-el="snail"     style="background:#100a00"><span class="icon">🐌</span><span class="lbl">SNAIL</span></button>
+      <button class="el-btn c-btn"  data-el="fox"       style="background:#220a00"><span class="icon">🦊</span><span class="lbl">FOX</span></button>
+      <button class="el-btn c-btn"  data-el="frog"      style="background:#003010"><span class="icon">🐸</span><span class="lbl">FROG</span></button>
+      <button class="el-btn c-btn"  data-el="shark"     style="background:#101820"><span class="icon">🦈</span><span class="lbl">SHARK</span></button>
+      <button class="el-btn c-btn"  data-el="worm"      style="background:#1e0c0a"><span class="icon">🪱</span><span class="lbl">WORM</span></button>
+      <button class="el-btn c-btn"  data-el="bee"       style="background:#1e1800"><span class="icon">🐝</span><span class="lbl">BEE</span></button>
+    </div>
+    <div id="bot">
+      <span id="dot"></span>
+      <label>Brush</label>
+      <input type="range" id="brushSize" min="1" max="18" value="4">
+    </div>
+  </div>
+</div>
+<div id="flash"></div>
+
+<div id="menu-overlay">
+  <div id="menu-panel">
+    <div id="menu-top">
+      <div id="menu-tabs">
+        <button class="tab-btn active" data-tab="guide">📖 Guide</button>
+        <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+      </div>
+      <button id="menu-close">✕</button>
+    </div>
+    <div id="menu-scroll">
+      <div id="tab-guide" class="tab-pane active"><!-- built by JS --></div>
+      <div id="tab-settings" class="tab-pane">
+        <div class="set-group">
+          <div class="set-row"><span class="set-label">Simulation Speed</span><span class="set-val" id="val-speed">1×</span></div>
+          <input type="range" class="set-range" id="set-speed" min="0" max="5" value="2">
+          <div class="set-hint">0.25× • 0.5× • 1× • 2× • 3× • 4×</div>
+        </div>
+        <div class="set-row set-group">
+          <span class="set-label">Glow Effects</span>
+          <label class="toggle"><input type="checkbox" id="set-glow" checked><span class="toggle-track"></span></label>
+        </div>
+        <div class="set-group">
+          <div class="set-label" style="margin-bottom:6px">Brush Shape</div>
+          <div class="seg" id="seg-brush">
+            <button class="seg-btn active" data-shape="circle">● Circle</button>
+            <button class="seg-btn" data-shape="square">■ Square</button>
+          </div>
+        </div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-label">Particle Density</span><span class="set-val" id="val-density">72%</span></div>
+          <input type="range" class="set-range" id="set-density" min="20" max="100" value="72" step="2">
+          <div class="set-hint">How full each brush stroke is</div>
+        </div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-label">Fire Spread Rate</span><span class="set-val" id="val-fire">1×</span></div>
+          <input type="range" class="set-range" id="set-fire" min="1" max="9" value="3" step="1">
+          <div class="set-hint">Scales how fast fire ignites flammable material</div>
+        </div>
+        <div class="set-group">
+          <div class="set-row"><span class="set-label">Plant Growth Rate</span><span class="set-val" id="val-plant">1×</span></div>
+          <input type="range" class="set-range" id="set-plant" min="1" max="15" value="3" step="1">
+          <div class="set-hint">Scales all living element growth (plant, vine, fungus, coral, moss)</div>
+        </div>
+        <div class="set-row set-group">
+          <span class="set-label">Show FPS</span>
+          <label class="toggle"><input type="checkbox" id="set-fps"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="fps"></div>
+
+<script>
+// =====================================================================
+//  SETTINGS
+// =====================================================================
+const S = {
+  simSpeed: 1,       // multiplier, handled in loop with accumulator
+  glow: true,        // toggle glow pass in render
+  brushCircle: true, // circle vs square brush
+  density: 0.72,     // Math.random() > S.density → skip (particle fill)
+  fireMult: 1,       // multiply all fire spread chances
+  growMult: 1,       // multiply all plant/vine/fungus/coral/moss growth chances
+  showFps: false,
+};
+
+const SPEEDS = [0.25, 0.5, 1, 2, 3, 4];
+
+// =====================================================================
+//  CONSTANTS
+// =====================================================================
+const EMPTY=0,SAND=1,WATER=2,STONE=3,FIRE=4,WOOD=5,SMOKE=6,OIL=7,STEAM=8,
+      ACID=9,LAVA=10,ICE=11,SNOW=12,GUNPOWDER=13,PLANT=14,VINE=15,
+      FUNGUS=16,CORAL=17,MOSS=18;
+
+const CREATURE_ELS = new Set(['ant','fish','bird','bug','crab','snail','fox','frog','shark','worm','bee']);
+
+// =====================================================================
+//  CREATURE DATA
+// =====================================================================
+const creatureColors = {
+  ant:'#9B3200', fish:'#FF8030', bird:'#C8DDFF',
+  bug:'#3A7800', crab:'#DD3300', snail:'#A06820',
+  fox:'#D46010', frog:'#208040', shark:'#607080',
+  worm:'#C87868', bee:'#F0C000'
+};
+
+const CREATURE_HP = {
+  ant:20, fish:30, bird:40, bug:25, crab:60, snail:15,
+  fox:100, frog:45, shark:120, worm:15, bee:12
+};
+
+// Predator attack config: sense=pixel radius to detect prey, range=pixel radius to hit, damage, cd=cooldown frames
+const PREDATOR_CFG = {
+  fox:   { sense:90,  range:14, damage:35, cd:38 },
+  bird:  { sense:75,  range:12, damage:20, cd:48 },
+  frog:  { sense:55,  range:12, damage:25, cd:42 },
+  shark: { sense:110, range:16, damage:55, cd:32 },
+  fish:  { sense:40,  range:10, damage:12, cd:55 },
+  crab:  { sense:45,  range:11, damage:18, cd:48 },
+};
+
+// Who can eat whom
+const CAN_EAT = {
+  fox:   new Set(['ant','crab','snail','bird','worm','frog']),
+  bird:  new Set(['bug','ant','worm','bee']),
+  frog:  new Set(['bug','ant','worm','bee']),
+  shark: new Set(['fish','crab','frog','worm']),
+  fish:  new Set(['worm']),
+  crab:  new Set(['snail','worm']),
+};
+
+// What each creature flees from
+const FLEES_FROM = {
+  ant:   new Set(['bird','fox','frog']),
+  fish:  new Set(['shark']),
+  bird:  new Set(['fox']),
+  bug:   new Set(['bird','frog']),
+  crab:  new Set(['shark','fox']),
+  snail: new Set(['fox','crab','bird']),
+  worm:  new Set(['bird','frog','fish','crab','fox']),
+  frog:  new Set(['fox','shark']),
+  bee:   new Set(['bird','fox']),
+};
+
+// =====================================================================
+//  GRID SETUP
+// =====================================================================
+const CELL = 3;  // 3px per cell — more detail, compensated by Int32 writes
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+let W, H;
+let grid, updated, metadata;
+let imageData, pixels, int32; // int32 is an Int32Array view of pixels for fast writes
+let noise;
+
+function initGrid() {
+  const wrap = document.getElementById('canvas-wrap');
+  W = Math.floor(wrap.clientWidth  / CELL);
+  H = Math.floor(wrap.clientHeight / CELL);
+  canvas.width  = W * CELL;
+  canvas.height = H * CELL;
+
+  grid     = new Uint8Array(W * H);
+  updated  = new Uint8Array(W * H);
+  metadata = new Uint16Array(W * H);
+
+  imageData = ctx.createImageData(canvas.width, canvas.height);
+  pixels    = imageData.data;
+  int32     = new Int32Array(pixels.buffer); // same buffer, 4× faster writes
+
+  // Tileable low-frequency noise per cell (static, gives natural variation)
+  noise = new Int8Array(W * H);
+  for (let i = 0; i < noise.length; i++) noise[i] = (Math.random() * 28 - 14) | 0;
+}
+
+// =====================================================================
+//  GRID HELPERS
+// =====================================================================
+const idx    = (x, y) => y * W + x;
+const inB    = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+const get    = (x, y) => inB(x, y) ? grid[idx(x, y)] : STONE;
+const markU  = (x, y) => { if (inB(x, y)) updated[idx(x, y)] = 1; };
+
+function setCell(x, y, t, m = 0) {
+  if (!inB(x, y)) return;
+  const i = idx(x, y); grid[i] = t; metadata[i] = m;
+}
+function swap(x1, y1, x2, y2) {
+  if (!inB(x1,y1) || !inB(x2,y2)) return;
+  const i1 = idx(x1,y1), i2 = idx(x2,y2);
+  let t = grid[i1];    grid[i1]    = grid[i2];    grid[i2]    = t;
+  t = metadata[i1]; metadata[i1] = metadata[i2]; metadata[i2] = t;
+}
+function tryMove(x, y, nx, ny) {
+  if (!inB(nx, ny)) return false;
+  if (grid[idx(nx, ny)] === EMPTY) { swap(x, y, nx, ny); markU(nx, ny); return true; }
+  return false;
+}
+
+const isLiquid    = t => t===WATER||t===OIL||t===ACID||t===LAVA;
+const isGas       = t => t===FIRE||t===SMOKE||t===STEAM;
+const isFlammable = t => t===WOOD||t===OIL||t===SAND||t===PLANT||t===VINE||t===GUNPOWDER||t===FUNGUS||t===MOSS;
+const isSolid     = t => t===STONE||t===WOOD||t===ICE||t===PLANT||t===VINE||t===FUNGUS||t===CORAL||t===MOSS||t===SAND||t===GUNPOWDER;
+const isOrganic   = t => t===WOOD||t===PLANT||t===VINE||t===FUNGUS||t===CORAL||t===MOSS;
+
+// =====================================================================
+//  FLASH NOTIFICATION
+// =====================================================================
+let flashT = 0;
+function flash(msg) {
+  const el = document.getElementById('flash');
+  el.textContent = msg; el.style.opacity = '1'; flashT = 110;
+}
+function tickFlash() { if (flashT > 0 && --flashT === 0) document.getElementById('flash').style.opacity = '0'; }
+
+// =====================================================================
+//  EXPLOSION
+// =====================================================================
+function explode(cx, cy, r) {
+  flash('💥 BOOM!');
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (dx*dx + dy*dy > r*r) continue;
+    const nx = cx+dx, ny = cy+dy; if (!inB(nx, ny)) continue;
+    if (grid[idx(nx, ny)] === STONE) continue;
+    const d2 = dx*dx + dy*dy;
+    if (d2 < (r*.45)*(r*.45)) setCell(nx, ny, EMPTY);
+    else if (Math.random() < .6) setCell(nx, ny, FIRE, fireMeta());
+    else setCell(nx, ny, SMOKE, smokeMeta());
+  }
+  for (const c of creatures) {
+    const gcx = c.x/CELL|0, gcy = c.y/CELL|0;
+    if ((gcx-cx)**2 + (gcy-cy)**2 < (r+2)**2) killCreature(c);
+  }
+}
+
+// =====================================================================
+//  META HELPERS
+// =====================================================================
+const fireMeta  = () => 155 + (Math.random() * 95  | 0);
+const smokeMeta = () =>  65 + (Math.random() * 75  | 0);
+const steamMeta = () =>  85 + (Math.random() * 65  | 0);
+
+// =====================================================================
+//  SIMULATION
+// =====================================================================
+let frameCount = 0;
+
+function step() {
+  updated.fill(0);
+  frameCount++;
+  for (let y = H - 1; y >= 0; y--) {
+    const ltr = Math.random() < .5;
+    for (let xi = 0; xi < W; xi++) {
+      const x = ltr ? xi : W - 1 - xi;
+      const i = idx(x, y);
+      if (updated[i]) continue;
+      switch (grid[i]) {
+        case SAND:      stepSand(x, y);      break;
+        case WATER:     stepWater(x, y);     break;
+        case FIRE:      stepFire(x, y);      break;
+        case SMOKE:     stepSmoke(x, y);     break;
+        case OIL:       stepOil(x, y);       break;
+        case STEAM:     stepSteam(x, y);     break;
+        case ACID:      stepAcid(x, y);      break;
+        case LAVA:      stepLava(x, y);      break;
+        case ICE:       stepIce(x, y);       break;
+        case SNOW:      stepSnow(x, y);      break;
+        case GUNPOWDER: stepGunpowder(x, y); break;
+        case PLANT:     stepPlant(x, y);     break;
+        case VINE:      stepVine(x, y);      break;
+        case FUNGUS:    stepFungus(x, y);    break;
+        case CORAL:     stepCoral(x, y);     break;
+        case MOSS:      stepMoss(x, y);      break;
+      }
+    }
+  }
+  updateCreatures();
+  tickFlash();
+}
+
+function stepSand(x, y) {
+  const b = get(x, y+1);
+  if (b===EMPTY||isLiquid(b)||isGas(b)) { swap(x,y,x,y+1); markU(x,y+1); return; }
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) {
+    const db = get(x+dx, y+1);
+    if (db===EMPTY||isLiquid(db)||isGas(db)) { swap(x,y,x+dx,y+1); markU(x+dx,y+1); return; }
+  }
+}
+
+function stepWater(x, y) {
+  if (tryMove(x, y, x, y+1)) return;
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) if (tryMove(x,y,x+dx,y+1)) return;
+  // Spread laterally — try up to 2 cells for more fluid feel
+  for (const dx of d) {
+    if (tryMove(x,y,x+dx,y)) return;
+    if (get(x+dx,y)===WATER && tryMove(x,y,x+dx*2,y)) return;
+  }
+}
+
+function stepFire(x, y) {
+  const i = idx(x,y); let life = metadata[i];
+  const nb = [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  for (const [dx,dy] of nb) {
+    const nx=x+dx, ny=y+dy; if (!inB(nx,ny)) continue;
+    const nt = get(nx,ny);
+    if (isFlammable(nt) && Math.random() < .03 * S.fireMult) { setCell(nx,ny,FIRE,fireMeta());   markU(nx,ny); }
+    if (nt===WATER       && Math.random()<.08)                { setCell(nx,ny,STEAM,steamMeta()); markU(nx,ny); }
+    if (nt===ICE         && Math.random()<.05)                { setCell(nx,ny,WATER);             markU(nx,ny); flash('🧊 Melted'); }
+    if (nt===SNOW        && Math.random()<.07)                { setCell(nx,ny,WATER);             markU(nx,ny); }
+    if (nt===CORAL       && Math.random()<.025)               { setCell(nx,ny,EMPTY);             markU(nx,ny); }
+  }
+  if (Math.random()<.32) { const a=get(x,y-1); if(a===EMPTY||a===SMOKE){swap(x,y,x,y-1);markU(x,y-1);} }
+  if (Math.random()<.07 && get(x,y-1)===EMPTY) { setCell(x,y-1,SMOKE,smokeMeta()); markU(x,y-1); }
+  life -= 1 + (Math.random()*2|0);
+  if (life <= 0) { grid[i]=EMPTY; metadata[i]=0; } else metadata[i]=life;
+  markU(x, y);
+}
+
+function stepSmoke(x, y) {
+  const i = idx(x,y); const life = metadata[i] - 1;
+  if (life <= 0) { grid[i]=EMPTY; return; } metadata[i]=life;
+  if (Math.random()<.58) {
+    const d = Math.random()<.5 ? [-1,0,1] : [1,0,-1];
+    for (const dx of d) if (tryMove(x,y,x+dx,y-1)) return;
+  }
+  if (Math.random()<.28) tryMove(x,y,x+(Math.random()<.5?-1:1),y);
+}
+
+function stepOil(x, y) {
+  if (tryMove(x,y,x,y+1)) return;
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) if (tryMove(x,y,x+dx,y+1)) return;
+  for (const dx of d) if (tryMove(x,y,x+dx,y))   return;
+}
+
+function stepSteam(x, y) {
+  const i = idx(x,y); const life = metadata[i]-1;
+  if (life <= 0) { grid[i]=WATER; metadata[i]=0; return; } metadata[i]=life;
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) if(get(x+dx,y+dy)===ICE && Math.random()<.03){ grid[i]=WATER; metadata[i]=0; return; }
+  if (Math.random()<.6) {
+    const d = Math.random()<.5 ? [-1,0,1] : [1,0,-1];
+    for (const dx of d) if (tryMove(x,y,x+dx,y-1)) return;
+  }
+  tryMove(x,y,x+(Math.random()<.5?-1:1),y);
+}
+
+function stepAcid(x, y) {
+  const nb = [[0,1],[-1,0],[1,0],[0,-1]];
+  for (const [dx,dy] of nb) {
+    const nx=x+dx, ny=y+dy; if (!inB(nx,ny)) continue;
+    const nt = get(nx,ny);
+    if ((nt===STONE||nt===SAND||isOrganic(nt)||nt===ICE||nt===SNOW||nt===GUNPOWDER) && Math.random()<.028) {
+      setCell(nx,ny,SMOKE,smokeMeta());
+      if (Math.random()<.4) { setCell(x,y,EMPTY); return; }
+    }
+    if (nt===LAVA && Math.random()<.05) { setCell(x,y,SMOKE,smokeMeta()); setCell(nx,ny,STONE); flash('☣️+🌋 Neutralised!'); return; }
+    if (nt===WATER && Math.random()<.003) { setCell(x,y,EMPTY); flash('☣️ Diluted'); return; }
+  }
+  if (tryMove(x,y,x,y+1)) return;
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) if (tryMove(x,y,x+dx,y+1)) return;
+  for (const dx of d) if (tryMove(x,y,x+dx,y))   return;
+}
+
+function stepLava(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nx=x+dx, ny=y+dy; if (!inB(nx,ny)) continue;
+    const nt = get(nx,ny);
+    if (isFlammable(nt) && Math.random() < .06 * S.fireMult) { setCell(nx,ny,FIRE,fireMeta()); }
+    if ((nt===WATER||nt===ICE||nt===SNOW) && Math.random()<.08) {
+      setCell(nx,ny,STONE); setCell(x,y,STONE); flash('🌋+💧 Stone formed!'); return;
+    }
+    if (nt===SAND   && Math.random()<.003) { setCell(nx,ny,LAVA); }
+    if (nt===ACID   && Math.random()<.05)  { setCell(nx,ny,SMOKE,smokeMeta()); setCell(x,y,STONE); return; }
+  }
+  if (Math.random()<.3) {
+    if (tryMove(x,y,x,y+1)) return;
+    const d = Math.random()<.5 ? [-1,1] : [1,-1];
+    for (const dx of d) if (tryMove(x,y,x+dx,y+1)) return;
+    if (Math.random()<.2) for (const dx of d) if (tryMove(x,y,x+dx,y)) return;
+  }
+}
+
+function stepIce(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA)  && Math.random()<.02) { setCell(x,y,WATER); flash('🧊 Melted!'); return; }
+    if (nt===STEAM              && Math.random()<.008) { setCell(x,y,WATER); return; }
+    if (nt===ACID               && Math.random()<.02)  { setCell(x,y,WATER); return; }
+    if (nt===WATER              && Math.random()<.0006){ setCell(x+dx,y+dy,ICE); return; }
+  }
+}
+
+function stepSnow(x, y) {
+  const b = get(x,y+1);
+  if (b===EMPTY||isLiquid(b)||isGas(b)) { swap(x,y,x,y+1); markU(x,y+1); return; }
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) {
+    const db = get(x+dx,y+1);
+    if (db===EMPTY||isLiquid(db)||isGas(db)) { swap(x,y,x+dx,y+1); markU(x+dx,y+1); return; }
+  }
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.1) { setCell(x,y,WATER); return; }
+    if (nt===ACID              && Math.random()<.03) { setCell(x,y,WATER); return; }
+  }
+}
+
+function stepGunpowder(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.6) { explode(x,y,7+(Math.random()*5|0)); setCell(x,y,EMPTY); return; }
+  }
+  const b = get(x,y+1);
+  if (b===EMPTY||isLiquid(b)||isGas(b)) { swap(x,y,x,y+1); markU(x,y+1); return; }
+  const d = Math.random()<.5 ? [-1,1] : [1,-1];
+  for (const dx of d) {
+    const db = get(x+dx,y+1);
+    if (db===EMPTY||isLiquid(db)||isGas(db)) { swap(x,y,x+dx,y+1); markU(x+dx,y+1); return; }
+  }
+}
+
+function stepPlant(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.06) { setCell(x,y,FIRE,fireMeta()); return; }
+    if (nt===ACID && Math.random()<.04) { setCell(x,y,EMPTY); return; }
+  }
+  // Spread INTO water — flood behavior
+  const allnb4 = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of allnb4) {
+    if (get(x+dx,y+dy)===WATER && Math.random() < 0.028 * S.growMult) {
+      setCell(x+dx,y+dy,PLANT); markU(x+dx,y+dy); return;
+    }
+  }
+  let nearWater = false;
+  for (const [dx,dy] of nb) if (get(x+dx,y+dy)===WATER) { nearWater=true; break; }
+  if (Math.random() < (nearWater ? 0.022 : 0.004) * S.growMult) {
+    const dirs = [[0,-1],[-1,-1],[1,-1],[-1,0],[1,0],[0,1]];
+    const [gx,gy] = dirs[Math.random()*dirs.length|0];
+    const nx=x+gx, ny=y+gy;
+    if (inB(nx,ny) && grid[idx(nx,ny)]===EMPTY) setCell(nx,ny,PLANT);
+    if (nearWater) for (const [dx,dy] of nb) if (get(x+dx,y+dy)===WATER && Math.random()<.08) setCell(x+dx,y+dy,EMPTY);
+  }
+}
+
+function stepVine(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.07) { setCell(x,y,FIRE,fireMeta()); return; }
+    if (nt===ACID && Math.random()<.04) { setCell(x,y,EMPTY); return; }
+  }
+  if (Math.random() < 0.009 * S.growMult) {
+    const dirs = [[0,1],[0,1],[0,1],[-1,0],[1,0],[-1,1],[1,1]];
+    const [gx,gy] = dirs[Math.random()*dirs.length|0];
+    const nx=x+gx, ny=y+gy;
+    if (inB(nx,ny) && grid[idx(nx,ny)]===EMPTY) setCell(nx,ny,VINE);
+  }
+}
+
+function stepFungus(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.06) { setCell(x,y,FIRE,fireMeta()); return; }
+    if (nt===ACID && Math.random()<.04) { setCell(x,y,EMPTY); return; }
+  }
+  let nearMoist = false;
+  const allnb = [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  for (const [dx,dy] of allnb) { const nt=get(x+dx,y+dy); if(nt===WATER||nt===STEAM){nearMoist=true;break;} }
+  if (Math.random() < (nearMoist ? 0.008 : 0.0018) * S.growMult) {
+    const targets = [];
+    for (const [dx,dy] of nb) {
+      const nx=x+dx, ny=y+dy; if(!inB(nx,ny)) continue;
+      const nt = get(nx,ny);
+      if (nt===EMPTY||nt===STONE||nt===SAND||nt===WOOD) targets.push([nx,ny]);
+    }
+    if (targets.length) { const [nx,ny]=targets[Math.random()*targets.length|0]; setCell(nx,ny,FUNGUS); }
+  }
+}
+
+function stepCoral(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if (nt===LAVA  && Math.random()<.05) { setCell(x,y,EMPTY); return; }
+    if (nt===ACID  && Math.random()<.04) { setCell(x,y,EMPTY); flash('🪸 Dissolved'); return; }
+    if (nt===FIRE  && Math.random()<.03) { setCell(x,y,EMPTY); return; }
+  }
+  let wc = 0;
+  for (const [dx,dy] of nb) if (get(x+dx,y+dy)===WATER) wc++;
+  if (wc >= 1 && Math.random() < 0.006 * S.growMult) {
+    const dirs = [[0,-1],[0,-1],[-1,-1],[1,-1],[-1,0],[1,0]];
+    const [gx,gy] = dirs[Math.random()*dirs.length|0];
+    const nx=x+gx, ny=y+gy;
+    if (inB(nx,ny) && get(nx,ny)===WATER) setCell(nx,ny,CORAL);
+  }
+}
+
+function stepMoss(x, y) {
+  const nb = [[0,-1],[0,1],[-1,0],[1,0]];
+  for (const [dx,dy] of nb) {
+    const nt = get(x+dx,y+dy);
+    if ((nt===FIRE||nt===LAVA) && Math.random()<.06) { setCell(x,y,FIRE,fireMeta()); return; }
+    if (nt===ACID && Math.random()<.05) { setCell(x,y,EMPTY); return; }
+  }
+  let nearMoist = false;
+  const allnb = [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  for (const [dx,dy] of allnb) { const nt=get(x+dx,y+dy); if(nt===WATER||nt===STEAM||nt===SNOW){nearMoist=true;break;} }
+  if (Math.random() < (nearMoist ? 0.005 : 0.0006) * S.growMult) {
+    for (const [dx,dy] of nb) {
+      const nx=x+dx, ny=y+dy;
+      if (!inB(nx,ny)) continue;
+      if (get(nx,ny)===STONE) { setCell(nx,ny,MOSS); return; }
+    }
+  }
+}
+
+// =====================================================================
+//  DEATH FX SYSTEM
+// =====================================================================
+const FX = []; // {x,y,vx,vy,life,r,g,b}
+
+function spawnDeathFX(x, y, colorHex) {
+  let r=200,g=100,b=50;
+  if (colorHex&&colorHex.length===7) { r=parseInt(colorHex.slice(1,3),16); g=parseInt(colorHex.slice(3,5),16); b=parseInt(colorHex.slice(5,7),16); }
+  // Burst particles in creature color
+  for (let i=0;i<8;i++) {
+    const a=(Math.PI*2*i/8)+Math.random()*.6;
+    const spd=1.2+Math.random()*2.8;
+    FX.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd-1.5,life:28+Math.random()*28|0,r,g,b});
+  }
+  // Blood splatters (red)
+  for (let i=0;i<5;i++) {
+    FX.push({x:x+(Math.random()-.5)*12,y:y+(Math.random()-.5)*8,vx:(Math.random()-.5)*2.2,vy:Math.random()*2.8,life:45+Math.random()*35|0,r:215,g:12,b:12});
+  }
+}
+
+function killCreature(c) {
+  if (!c.alive) return;
+  spawnDeathFX(c.x, c.y, c.color);
+  c.alive = false;
+}
+
+function tickFX() {
+  for (let i=FX.length-1;i>=0;i--) {
+    const p=FX[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.1; p.vx*=0.94; p.life--;
+    if(p.life<=0) FX.splice(i,1);
+  }
+}
+
+function drawFX() {
+  for (const p of FX) {
+    const alpha=Math.min(1, p.life/18);
+    const sz=Math.max(1.5, p.life/15);
+    ctx.fillStyle=`rgba(${p.r},${p.g},${p.b},${alpha})`;
+    ctx.fillRect(p.x-sz/2, p.y-sz/2, sz, sz);
+  }
+}
+
+// =====================================================================
+//  CREATURES  (no lifespan — die only from hazards)
+// =====================================================================
+const creatures = [];
+
+function spawnCreature(type, px, py) {
+  const hp = CREATURE_HP[type]||50;
+  creatures.push({
+    type, x:px, y:py,
+    vx:(Math.random()-.5)*.8, vy:0,
+    timer:0, outOfWater:0,
+    state:'walk', facing:1,
+    alive:true,
+    hp, maxHp:hp, atkCd:0,
+    color: creatureColors[type]||'#fff'
+  });
+}
+
+// =====================================================================
+//  PREDATOR/PREY UTILITIES
+// =====================================================================
+function findNearestPrey(predator) {
+  const cfg=PREDATOR_CFG[predator.type]; if(!cfg) return null;
+  const eatSet=CAN_EAT[predator.type]; if(!eatSet||!eatSet.size) return null;
+  const sR=cfg.sense*cfg.sense;
+  let best=null,bestD=sR;
+  for (const c of creatures) {
+    if(!c.alive||c===predator||!eatSet.has(c.type)) continue;
+    const d=(c.x-predator.x)**2+(c.y-predator.y)**2;
+    if(d<bestD){bestD=d;best=c;}
+  }
+  return best;
+}
+
+function findNearestThreat(prey) {
+  const fleeSet=FLEES_FROM[prey.type]; if(!fleeSet||!fleeSet.size) return null;
+  const sR=85*85;
+  let best=null,bestD=sR;
+  for (const c of creatures) {
+    if(!c.alive||c===prey||!fleeSet.has(c.type)) continue;
+    const d=(c.x-prey.x)**2+(c.y-prey.y)**2;
+    if(d<bestD){bestD=d;best=c;}
+  }
+  return best;
+}
+
+function tryAttack(pred, prey) {
+  if(pred.atkCd>0) return;
+  const cfg=PREDATOR_CFG[pred.type]; if(!cfg) return;
+  const dx=prey.x-pred.x, dy=prey.y-pred.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist<cfg.range) {
+    prey.hp-=cfg.damage;
+    pred.atkCd=cfg.cd;
+    const dn=Math.max(1,dist);
+    prey.vx+=(dx/dn)*3; prey.vy+=(dy/dn)*2-1; // knockback
+    if(prey.hp<=0) killCreature(prey);
+  }
+}
+
+// =====================================================================
+//  CREATURE UPDATE DISPATCH
+// =====================================================================
+function updateCreatures() {
+  for (let i=creatures.length-1;i>=0;i--) {
+    const c=creatures[i];
+    if(!c.alive){creatures.splice(i,1);continue;}
+    c.timer++; c.vx*=0.96;
+    if(c.atkCd>0) c.atkCd--;
+    switch(c.type){
+      case 'ant':   updateAnt(c);   break;
+      case 'fish':  updateFish(c);  break;
+      case 'bird':  updateBird(c);  break;
+      case 'bug':   updateBug(c);   break;
+      case 'crab':  updateCrab(c);  break;
+      case 'snail': updateSnail(c); break;
+      case 'fox':   updateFox(c);   break;
+      case 'frog':  updateFrog(c);  break;
+      case 'shark': updateShark(c); break;
+      case 'worm':  updateWorm(c);  break;
+      case 'bee':   updateBee(c);   break;
+    }
+    c.x=Math.max(2,Math.min(canvas.width-3,c.x));
+    c.y=Math.max(2,Math.min(canvas.height-3,c.y));
+  }
+  tickFX();
+}
+
+const gAt      = (px, py) => get(px/CELL|0, py/CELL|0);
+const solidAt  = (px, py) => { const t=gAt(px,py); return isSolid(t)||t===STONE; };
+const waterAt  = (px, py) => gAt(px,py)===WATER;
+const hazardAt = (px, py) => { const t=gAt(px,py); return t===FIRE||t===LAVA||t===ACID; };
+
+// =====================================================================
+//  CREATURE UPDATE FUNCTIONS
+// =====================================================================
+function updateAnt(c) {
+  if (hazardAt(c.x,c.y) || waterAt(c.x,c.y)) { killCreature(c); return; }
+  const FLOOR=CELL*.75, SPEED=.7, GRAV=.18;
+  const gx=c.x/CELL|0, gy=c.y/CELL|0;
+  // Flee fire/lava in grid
+  for (let dy=-4;dy<=4;dy++) for (let dx=-4;dx<=4;dx++) {
+    const t=get(gx+dx,gy+dy);
+    if (t===FIRE||t===LAVA) { c.vx = Math.max(-1.5, Math.min(1.5, c.vx - Math.sign(dx||1)*0.4)); }
+  }
+  // Flee predators
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.5;}
+  const onGround = solidAt(c.x, c.y+FLOOR);
+  if (onGround) {
+    c.vy = 0;
+    c.y = Math.floor((c.y+FLOOR)/CELL)*CELL - FLOOR;
+    if (c.timer%85===0) c.vx += (Math.random()-.5)*SPEED;
+    if (Math.abs(c.vx) < .15) c.vx = SPEED*(Math.random()<.5?1:-1);
+    c.vx = Math.max(-SPEED, Math.min(SPEED, c.vx));
+    if (solidAt(c.x+c.vx*4, c.y)) {
+      c.vx = -c.vx;
+      if (!solidAt(c.x, c.y-CELL)) c.vy = -3.2; // jump over obstacle
+    }
+    const bx=c.x/CELL|0, by=(c.y+FLOOR)/CELL|0;
+    if (get(bx,by)===SAND  && Math.random()<.015) setCell(bx,by,EMPTY);
+    if (get(bx,by)===PLANT && Math.random()<.006) setCell(bx,by,EMPTY);
+  } else {
+    c.vy += GRAV; if (c.vy>4.5) c.vy=4.5;
+  }
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateFish(c) {
+  if (hazardAt(c.x,c.y)) { killCreature(c); return; }
+  const inWater = waterAt(c.x,c.y);
+  if (!inWater) {
+    c.outOfWater++;
+    c.vy += .28; c.vx *= .9;
+    if (!solidAt(c.x,c.y+2)) c.y += c.vy;
+    c.x += c.vx;
+    if (c.outOfWater > 280) killCreature(c);
+    return;
+  }
+  c.outOfWater = 0;
+  // Flee predators
+  const threat=findNearestThreat(c);
+  if(threat&&waterAt(c.x,c.y)){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.6;c.vy+=(dy/d)*0.4;}
+  // Chase prey
+  const prey=findNearestPrey(c);
+  if(prey&&waterAt(c.x,c.y)){const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.2;tryAttack(c,prey);}
+  if (c.timer%48===0) { c.vx += (Math.random()-.5)*.9; c.vy += (Math.random()-.5)*.6; }
+  c.vx = Math.max(-1.2,Math.min(1.2,c.vx));
+  c.vy = Math.max(-1.0,Math.min(1.0,c.vy));
+  if (solidAt(c.x+c.vx*3,c.y)) c.vx = -c.vx*.8;
+  if (solidAt(c.x,c.y+c.vy*3)) c.vy = -c.vy*.8;
+  if (!waterAt(c.x,c.y+CELL))  c.vy = Math.max(c.vy,-.3);
+  if (!waterAt(c.x,c.y-CELL))  c.vy = Math.min(c.vy, .3);
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateBird(c) {
+  if (hazardAt(c.x,c.y)) { killCreature(c); return; }
+  const GRAV=.05, SPEED=1.15;
+  // Flee and chase before state logic
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.4;c.vy-=0.2;c.state='fly';}
+  const prey=findNearestPrey(c);
+  if(prey){const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.3;c.vy+=(dy/d)*0.2;c.state='fly';tryAttack(c,prey);}
+  if (c.state==='perch') {
+    if (c.timer%110===0) c.state='fly';
+    const gx=c.x/CELL|0, gy=(c.y+CELL)/CELL|0;
+    if ((get(gx,gy)===FUNGUS||get(gx,gy)===MOSS) && Math.random()<.012) setCell(gx,gy,EMPTY);
+    return;
+  }
+  if (hazardAt(c.x,c.y+CELL)) { c.vy=-2.8; c.vx=(Math.random()-.5)*3; }
+  c.vy += GRAV;
+  if (c.timer%62===0) c.vx += (Math.random()-.5)*.75;
+  if (c.timer%92===0 && Math.random()<.38) c.vy -= .85; // flap
+  c.vx = Math.max(-SPEED,Math.min(SPEED,c.vx));
+  c.vy = Math.min(2.5,c.vy);
+  if (solidAt(c.x+c.vx*3,c.y)) c.vx = -c.vx*.7+(Math.random()-.5)*.3;
+  if (solidAt(c.x,c.y+2)) { c.vy=0; c.state='perch'; c.timer=0; c.y=Math.floor(c.y/CELL)*CELL; return; }
+  if (solidAt(c.x,c.y-2)) c.vy = Math.max(c.vy,.8);
+  if (c.y < CELL*4) c.vy = Math.max(c.vy,.2);
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateBug(c) {
+  if (hazardAt(c.x,c.y)) { killCreature(c); return; }
+  if (waterAt(c.x,c.y)) { c.vy=-2; c.y+=c.vy; return; }
+  // Flee predators
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.5;}
+  const SPEED=.55, GRAV=.16;
+  const onGround=solidAt(c.x,c.y+CELL*.65);
+  const onCeil  =solidAt(c.x,c.y-CELL*.65);
+  if (onGround || onCeil) {
+    c.vy = 0;
+    if (c.timer%68===0) c.vx += (Math.random()-.5)*SPEED;
+    c.vx = Math.max(-SPEED,Math.min(SPEED,c.vx));
+    if (Math.abs(c.vx)<.12) c.vx = SPEED*(Math.random()<.5?1:-1);
+    if (solidAt(c.x+c.vx*3,c.y)) c.vx = -c.vx;
+    const bx=c.x/CELL|0, by=((c.y+(onGround?CELL*.65:-CELL*.65))/CELL|0);
+    const bt=get(bx,by);
+    if ((bt===PLANT||bt===VINE||bt===FUNGUS||bt===MOSS) && Math.random()<.009) setCell(bx,by,EMPTY);
+  } else {
+    c.vy += GRAV; if(c.vy>3.5) c.vy=3.5;
+  }
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateCrab(c) {
+  if (hazardAt(c.x,c.y)) { killCreature(c); return; }
+  if (waterAt(c.x,c.y) && waterAt(c.x,c.y-CELL*2)) { killCreature(c); return; }
+  // Chase prey
+  const prey=findNearestPrey(c);
+  if(prey){const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.25;tryAttack(c,prey);}
+  // Flee predators
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.4;}
+  const SPEED=.45, GRAV=.2;
+  const onGround = solidAt(c.x,c.y+CELL*.85);
+  if (onGround) {
+    c.vy = 0;
+    c.y  = Math.floor((c.y+CELL*.85)/CELL)*CELL - CELL*.85;
+    if (c.timer%100===0) c.vx += (Math.random()-.5)*SPEED;
+    c.vx = Math.max(-SPEED,Math.min(SPEED,c.vx));
+    if (Math.abs(c.vx)<.1) c.vx = SPEED*(Math.random()<.5?1:-1);
+    const gx=c.x/CELL|0, gy=c.y/CELL|0;
+    for (let dx=-5;dx<=5;dx++) { const t=get(gx+dx,gy); if(t===FIRE||t===LAVA){c.vx=-Math.sign(dx||1)*.95;break;} }
+    if (solidAt(c.x+c.vx*3,c.y)) c.vx=-c.vx;
+    const bx=c.x/CELL|0, by=(c.y+CELL*.85)/CELL|0;
+    if (get(bx,by)===SAND && Math.random()<.01) setCell(bx,by,EMPTY);
+  } else {
+    c.vy += GRAV; if(c.vy>4.5) c.vy=4.5;
+  }
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateSnail(c) {
+  if (hazardAt(c.x,c.y) || waterAt(c.x,c.y)) { killCreature(c); return; }
+  // Very slow flee
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.15;}
+  const SPEED=.18, GRAV=.14;
+  const onGround = solidAt(c.x,c.y+CELL*.75);
+  if (onGround) {
+    c.vy = 0;
+    c.y  = Math.floor((c.y+CELL*.75)/CELL)*CELL - CELL*.75;
+    if (c.timer%145===0) c.vx += (Math.random()-.5)*SPEED;
+    c.vx = Math.max(-SPEED,Math.min(SPEED,c.vx));
+    if (Math.abs(c.vx)<.04) c.vx=SPEED*(Math.random()<.5?1:-1);
+    if (solidAt(c.x+c.vx*3,c.y)) c.vx*=-1;
+    const bx=c.x/CELL|0, by=(c.y+CELL*.75)/CELL|0;
+    const bt=get(bx,by);
+    if ((bt===MOSS||bt===FUNGUS||bt===PLANT) && Math.random()<.012) setCell(bx,by,EMPTY);
+    if (Math.random()<.004 && get(bx,by)===EMPTY) setCell(bx,by,WATER);
+  } else {
+    c.vy += GRAV; if(c.vy>3) c.vy=3;
+  }
+  c.x += c.vx; c.y += c.vy;
+  c.facing = c.vx >= 0 ? 1 : -1;
+}
+
+function updateFox(c) {
+  if(hazardAt(c.x,c.y)){killCreature(c);return;}
+  const FLOOR=CELL*.8, SPEED=1.3, GRAV=.2;
+  const prey=findNearestPrey(c);
+  if(prey){
+    const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+    c.vx+=(dx/d)*0.3; tryAttack(c,prey);
+  } else {
+    if(c.timer%90===0) c.vx+=(Math.random()-.5)*SPEED;
+  }
+  c.vx=Math.max(-SPEED,Math.min(SPEED,c.vx));
+  const onGround=solidAt(c.x,c.y+FLOOR);
+  if(onGround){
+    c.vy=0; c.y=Math.floor((c.y+FLOOR)/CELL)*CELL-FLOOR;
+    if(Math.abs(c.vx)<.12) c.vx=SPEED*(Math.random()<.5?1:-1);
+    if(solidAt(c.x+c.vx*4,c.y)){c.vx=-c.vx;if(!solidAt(c.x,c.y-CELL))c.vy=-3.8;}
+  } else {c.vy+=GRAV;if(c.vy>5)c.vy=5;}
+  c.x+=c.vx; c.y+=c.vy; c.facing=c.vx>=0?1:-1;
+}
+
+function updateFrog(c) {
+  if(hazardAt(c.x,c.y)){killCreature(c);return;}
+  const FLOOR=CELL*.7, GRAV=.22;
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.4;c.vy-=0.6;}
+  const prey=findNearestPrey(c);
+  if(prey){const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.25;tryAttack(c,prey);}
+  const inWater=waterAt(c.x,c.y);
+  const onGround=solidAt(c.x,c.y+FLOOR);
+  if(inWater){
+    if(c.timer%55===0){c.vx+=(Math.random()-.5)*.9;c.vy+=(Math.random()-.5)*.6;}
+    c.vx=Math.max(-1.1,Math.min(1.1,c.vx)); c.vy=Math.max(-1,Math.min(1,c.vy));
+    if(!waterAt(c.x,c.y+CELL))c.vy=Math.max(c.vy,-.35);
+    if(!waterAt(c.x,c.y-CELL))c.vy=Math.min(c.vy,.35);
+  } else if(onGround){
+    c.vy=0; c.y=Math.floor((c.y+FLOOR)/CELL)*CELL-FLOOR;
+    if(c.timer%75===0){c.vx=(Math.random()-.5)*1.8;c.vy=-3.8+Math.random();}
+    c.vx*=0.82;
+    if(solidAt(c.x+c.vx*4,c.y))c.vx=-c.vx;
+  } else {c.vy+=GRAV;if(c.vy>5.5)c.vy=5.5;}
+  c.x+=c.vx; c.y+=c.vy; c.facing=c.vx>=0?1:-1;
+}
+
+function updateShark(c) {
+  if(hazardAt(c.x,c.y)){killCreature(c);return;}
+  const inWater=waterAt(c.x,c.y);
+  if(!inWater){
+    c.vy+=0.35; if(!solidAt(c.x,c.y+2))c.y+=c.vy; c.x+=c.vx*.85;
+    c.outOfWater++;
+    if(c.outOfWater>100)killCreature(c);
+    return;
+  }
+  c.outOfWater=0;
+  const prey=findNearestPrey(c);
+  if(prey){
+    const dx=prey.x-c.x,dy=prey.y-c.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+    c.vx+=(dx/d)*0.45; c.vy+=(dy/d)*0.3; tryAttack(c,prey);
+  } else {
+    if(c.timer%65===0){c.vx+=(Math.random()-.5)*1.2;c.vy+=(Math.random()-.5)*.8;}
+  }
+  c.vx=Math.max(-2.2,Math.min(2.2,c.vx)); c.vy=Math.max(-1.6,Math.min(1.6,c.vy));
+  if(solidAt(c.x+c.vx*3,c.y))c.vx=-c.vx*.7;
+  if(solidAt(c.x,c.y+c.vy*3))c.vy=-c.vy*.7;
+  if(!waterAt(c.x,c.y+CELL))c.vy=Math.max(c.vy,-.45);
+  if(!waterAt(c.x,c.y-CELL))c.vy=Math.min(c.vy,.45);
+  c.x+=c.vx; c.y+=c.vy; c.facing=c.vx>=0?1:-1;
+}
+
+function updateWorm(c) {
+  if(hazardAt(c.x,c.y)){killCreature(c);return;}
+  if(waterAt(c.x,c.y)){c.vy=-1.8;c.y+=c.vy;return;} // surface if waterlogged
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.3;}
+  const GRAV=0.12;
+  const gx=c.x/CELL|0, gy=c.y/CELL|0;
+  // Clear sand being burrowed through
+  if(get(gx,gy)===SAND) setCell(gx,gy,EMPTY);
+  const below=get(gx,gy+1);
+  if(below===SAND||below===STONE||below===WOOD||below===PLANT||below===MOSS){
+    c.vy=0; c.y=Math.floor(c.y/CELL)*CELL;
+    if(c.timer%105===0) c.vx=(Math.random()-.5)*.45;
+    if(Math.abs(c.vx)<.05) c.vx=0.28*(Math.random()<.5?1:-1);
+    c.vx=Math.max(-.55,Math.min(.55,c.vx));
+    // Dig through sand sideways
+    const nx=gx+(c.vx>0?1:-1);
+    if(get(nx,gy)===SAND&&Math.random()<.35) setCell(nx,gy,EMPTY);
+    // Eat plant/moss
+    if((get(gx,gy)===PLANT||get(gx,gy)===MOSS)&&Math.random()<.02) setCell(gx,gy,EMPTY);
+  } else {
+    c.vy+=GRAV; if(c.vy>2.5)c.vy=2.5;
+  }
+  c.x+=c.vx; c.y+=c.vy; c.facing=c.vx>=0?1:-1;
+}
+
+function updateBee(c) {
+  if(hazardAt(c.x,c.y)){killCreature(c);return;}
+  const SPEED=0.95, GRAV=0.045;
+  const threat=findNearestThreat(c);
+  if(threat){const dx=c.x-threat.x,dy=c.y-threat.y,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));c.vx+=(dx/d)*0.45;c.vy-=0.35;}
+  // Pollinate nearby plants
+  const gx=c.x/CELL|0, gy=c.y/CELL|0;
+  let nearPlant=false;
+  outer: for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){if(get(gx+dx,gy+dy)===PLANT||get(gx+dx,gy+dy)===VINE){nearPlant=true;break outer;}}
+  if(nearPlant&&Math.random()<0.045*S.growMult){
+    const dirs=[[0,-1],[-1,0],[1,0],[0,1]];
+    for(const[dx,dy]of dirs){
+      const nx=gx+dx,ny=gy+dy;
+      if(inB(nx,ny)&&get(nx,ny)===EMPTY){
+        const nb4=[[0,-1],[0,1],[-1,0],[1,0]];
+        for(const[dx2,dy2]of nb4){if(get(nx+dx2,ny+dy2)===PLANT&&Math.random()<.15){setCell(nx,ny,PLANT);break;}}
+      }
+    }
+  }
+  c.vy+=GRAV;
+  if(c.timer%68===0) c.vx+=(Math.random()-.5)*.75;
+  if(c.timer%85===0&&Math.random()<.42) c.vy-=0.75;
+  c.vx=Math.max(-SPEED,Math.min(SPEED,c.vx));
+  c.vy=Math.min(1.9,c.vy);
+  if(solidAt(c.x+c.vx*3,c.y)) c.vx=-c.vx*.65+(Math.random()-.5)*.3;
+  if(solidAt(c.x,c.y+2)){c.vy=0;}
+  if(solidAt(c.x,c.y-2)) c.vy=Math.max(c.vy,.55);
+  if(c.y<CELL*3) c.vy=Math.max(c.vy,.18);
+  c.x+=c.vx; c.y+=c.vy; c.facing=c.vx>=0?1:-1;
+}
+
+// =====================================================================
+//  RENDER  —  Int32Array fast-path + animated colors + glow pass
+// =====================================================================
+function render() {
+  const CW = canvas.width;
+  const fc  = frameCount;
+
+  // Collect glow-emitting cell positions during main pass (avoids second loop)
+  const firePts = [], lavaPts = [], fungusPts = [];
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const ci   = idx(x, y);
+      const type = grid[ci];
+      const n    = noise[ci];
+      let r, g, b;
+
+      if (type === EMPTY) {
+        r = 7; g = 7; b = 13;
+
+      } else if (type === SAND) {
+        // Position-based grain hash for natural texture
+        const grain = (((x * 1731 + y * 4297) >>> 0) & 0x1f) - 16;
+        r = 192 + grain + n; g = 168 + grain + n; b = 70 + (grain >> 1);
+
+      } else if (type === WATER) {
+        // Animated wave + depth darkening
+        const wave = (Math.sin((x * .55 + fc * .22) * 1.6) * 12
+                    + Math.sin((x * .3  + fc * .13) * .9)  * 6) | 0;
+        const deep = get(x, y-1) === WATER; // true = below surface
+        if (deep) {
+          r = 20 + n; g = 68 + n; b = 170 + (wave >> 1);
+        } else {
+          r = 40 + (wave*.3|0) + n; g = 108 + wave + n; b = 218 + (wave*.6|0);
+        }
+
+      } else if (type === FIRE) {
+        // Organic flicker using multi-frequency sine
+        const life = metadata[ci];
+        const flicker = (Math.sin((x*3.7 + y*2.1 + fc*.48)*1.7)*22
+                       + Math.sin((x*1.3 + fc*.35)*2.3)*8) | 0;
+        r = 255;
+        g = Math.max(0, Math.min(255, 10 + (life >> 1) + flicker));
+        b = Math.max(0, (flicker - 6) >> 1);
+        firePts.push(x, y);
+
+      } else if (type === LAVA) {
+        const pulse = (Math.sin((x*1.3 + y*.85 + fc*.12)*1.9)*26) | 0;
+        r = Math.min(255, 190 + pulse + Math.abs(n));
+        g = Math.max(0,  40 + (pulse >> 1) + Math.abs(n >> 1));
+        b = 0;
+        lavaPts.push(x, y);
+
+      } else if (type === SMOKE) {
+        const life = metadata[ci];
+        const lum  = Math.min(118, 48 + (life >> 1));
+        r = g = b = lum + n;
+
+      } else if (type === STEAM) {
+        r = 145 + n; g = 165 + n; b = 192 + n;
+
+      } else if (type === ICE) {
+        // Occasional sparkle pixel
+        const sparkle = (n > 11) ? 45 : 0;
+        r = 110 + sparkle + n; g = 183 + sparkle + n; b = 222 + sparkle + n;
+
+      } else if (type === SNOW) {
+        r = 198 + n; g = 208 + n; b = 228 + n;
+
+      } else if (type === STONE) {
+        r = 110 + n; g = 110 + n; b = 115 + n;
+
+      } else if (type === WOOD) {
+        // Horizontal grain lines
+        const grain = (y % 5 < 2) ? 18 : -5;
+        r = 130 + grain + n; g = 87 + (grain>>1) + n; b = 46 + n;
+
+      } else if (type === OIL) {
+        // Subtle iridescence
+        const iri = (((x + y + (fc>>2)) % 18) < 9) ? 10 : -3;
+        r = 96 + iri + n; g = 76 + n; b = 46 + iri;
+
+      } else if (type === ACID) {
+        const bbl = (Math.sin((x*2.1 + fc*.65)*1.4) > .68) ? 32 : 0;
+        r = 62 + bbl; g = Math.min(255, 212 + bbl + Math.abs(n)); b = 0;
+
+      } else if (type === GUNPOWDER) {
+        r = 48 + n; g = 48 + n; b = 33 + n;
+
+      } else if (type === PLANT) {
+        // Subtle brightness at top edges
+        const hi = (get(x,y-1)===EMPTY) ? 20 : 0;
+        r = 18 + hi + Math.abs(n>>1); g = Math.min(198, 128 + hi + Math.abs(n)); b = 12;
+
+      } else if (type === VINE) {
+        r = 12 + Math.abs(n>>2); g = 100 + Math.abs(n); b = 8;
+
+      } else if (type === FUNGUS) {
+        // Slow pulsing glow
+        const glow = (Math.sin((x*1.5 + y*1.2 + fc*.09)*1.4)*18) | 0;
+        r = 128 + glow + Math.abs(n); g = 38 + Math.abs(n>>1); b = 160 + glow;
+        fungusPts.push(x, y);
+
+      } else if (type === CORAL) {
+        r = 228 + n; g = 82 + Math.abs(n); b = 65 + Math.abs(n>>1);
+
+      } else if (type === MOSS) {
+        r = 26 + Math.abs(n>>1); g = 115 + Math.abs(n); b = 20;
+
+      } else {
+        r = 100; g = 100; b = 100;
+      }
+
+      // Clamp channels
+      if (r < 0) r = 0; else if (r > 255) r = 255;
+      if (g < 0) g = 0; else if (g > 255) g = 255;
+      if (b < 0) b = 0; else if (b > 255) b = 255;
+
+      // Write CELL×CELL block using Int32Array (one 4-byte write per pixel)
+      // Little-endian layout: A<<24 | B<<16 | G<<8 | R
+      const col = 0xff000000 | (b << 16) | (g << 8) | r;
+      const px  = x * CELL, py = y * CELL;
+      for (let dy = 0; dy < CELL; dy++) {
+        const row = (py + dy) * CW + px;
+        for (let dx = 0; dx < CELL; dx++) int32[row + dx] = col;
+      }
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+
+  // ── GLOW PASS  (batched path → single fill per material) ──────────
+  if (S.glow) {
+    ctx.globalCompositeOperation = 'lighter';
+    const R = CELL; // glow radius in pixels
+
+    if (firePts.length) {
+      ctx.fillStyle = 'rgba(255,55,0,0.07)';
+      ctx.beginPath();
+      for (let i = 0; i < firePts.length; i += 2)
+        ctx.rect((firePts[i]-1)*CELL, (firePts[i+1]-2)*CELL, R*3, R*5);
+      ctx.fill();
+    }
+    if (lavaPts.length) {
+      ctx.fillStyle = 'rgba(215,38,0,0.065)';
+      ctx.beginPath();
+      for (let i = 0; i < lavaPts.length; i += 2)
+        ctx.rect((lavaPts[i]-1)*CELL, (lavaPts[i+1]-1)*CELL, R*3, R*3);
+      ctx.fill();
+    }
+    if (fungusPts.length) {
+      ctx.fillStyle = 'rgba(130,0,210,0.038)';
+      ctx.beginPath();
+      for (let i = 0; i < fungusPts.length; i += 2)
+        ctx.rect((fungusPts[i]-1)*CELL, (fungusPts[i+1]-1)*CELL, R*3, R*3);
+      ctx.fill();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ── CREATURES  (float-position for sub-pixel smoothness) ──────────
+  for (const c of creatures) drawCreature(c);
+
+  // ── DEATH FX ──────────────────────────────────────────────────────
+  drawFX();
+}
+
+function drawCreature(c) {
+  const x = c.x, y = c.y; // keep float for smooth subpixel canvas rendering
+  ctx.fillStyle = c.color;
+
+  if (c.type === 'bird') {
+    if (c.state === 'perch') {
+      ctx.fillRect(x-3, y-2, 7, 4);
+    } else {
+      ctx.fillRect(x-4, y-2, 9, 3);
+      ctx.fillRect(x-1, y-4, 4, 3);
+    }
+  } else if (c.type === 'fish') {
+    ctx.fillRect(x-4, y-2, 8, 4);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(x, y-1, 2, 2);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(c.facing===1 ? x-7 : x+3, y-3, 4, 6); // tail
+  } else if (c.type === 'crab') {
+    ctx.fillRect(x-4, y-2, 9, 4);
+    ctx.fillRect(x-7, y-3, 4, 2); ctx.fillRect(x+4, y-3, 4, 2); // claws
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillRect(x-1, y-1, 3, 2); // shell shadow
+  } else if (c.type === 'snail') {
+    ctx.fillRect(x-2, y-4, 5, 5); // shell
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.fillRect(x-1, y-3, 3, 3);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-4, y, 7, 2);   // body
+    ctx.fillRect(c.facing===1?x+1:x-2, y-6, 1, 3); // antennae
+    ctx.fillRect(c.facing===1?x+3:x-4, y-6, 1, 3);
+  } else if (c.type === 'fox') {
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-6,y-3,13,5); // body
+    ctx.fillRect(c.facing===1?x+6:x-8,y-5,4,4); // head
+    ctx.fillStyle = '#f0a830'; // tail tip
+    ctx.fillRect(c.facing===1?x-10:x+5,y-6,5,5); // bushy tail
+    ctx.fillStyle = c.color;
+    ctx.fillRect(c.facing===1?x+8:x-9,y-8,2,3); // ear
+  } else if (c.type === 'frog') {
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-4,y-3,9,6);
+    ctx.fillStyle = '#d8e840';
+    ctx.fillRect(x-4,y-5,3,3); ctx.fillRect(x+2,y-5,3,3); // eyes
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(x-3,y-4,1,1); ctx.fillRect(x+3,y-4,1,1); // pupils
+    if(c.vy<-0.8){ // jumping — extend legs
+      ctx.fillStyle = c.color;
+      ctx.fillRect(x-7,y,5,2); ctx.fillRect(x+3,y,5,2);
+    }
+  } else if (c.type === 'shark') {
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-8,y-2,16,5);
+    ctx.fillRect(x-1,y-6,4,5); // dorsal fin
+    ctx.fillStyle = '#809090';
+    ctx.fillRect(c.facing===1?x-11:x+6,y-4,6,8); // tail fin
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.fillRect(c.facing===1?x+5:x-7,y-1,3,2); // belly
+  } else if (c.type === 'worm') {
+    ctx.fillStyle = '#e09080';
+    ctx.fillRect(x-4,y-1,3,3);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-1,y-2,3,4);
+    ctx.fillStyle = '#e0a898';
+    ctx.fillRect(x+2,y-1,3,3); // head
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(c.facing===1?x+3:x+2,y-1,1,1); // eye
+  } else if (c.type === 'bee') {
+    ctx.fillStyle = '#f0c000';
+    ctx.fillRect(x-2,y-2,6,4);
+    ctx.fillStyle = '#1a1200';
+    ctx.fillRect(x-1,y-2,1,4); ctx.fillRect(x+1,y-2,1,4); // stripes
+    ctx.fillStyle = 'rgba(200,235,255,.75)'; // wings
+    ctx.fillRect(x-4,y-5,3,3); ctx.fillRect(x+2,y-5,3,3);
+  } else {
+    // Ant / Bug — segmented body
+    ctx.fillRect(x-4, y-2, 4, 4);  // abdomen
+    ctx.fillRect(x,   y-2, 4, 4);  // thorax
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.fillRect(c.facing===1 ? x+3 : x-4, y-3, 2, 2); // head
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x-3,y+2,2,2); ctx.fillRect(x,y+2,2,2); ctx.fillRect(x+2,y+2,2,2);
+    ctx.fillRect(x-3,y-4,2,2); ctx.fillRect(x,y-4,2,2); ctx.fillRect(x+2,y-4,2,2);
+  }
+
+  // Health bar (only show when damaged)
+  if (c.hp < c.maxHp && c.hp > 0) {
+    const pct=c.hp/c.maxHp, bw=14, bh=2;
+    ctx.fillStyle='#222'; ctx.fillRect(c.x-bw/2, c.y-12, bw, bh);
+    ctx.fillStyle=pct>.5?'#4f4':pct>.25?'#ff4':'#f44';
+    ctx.fillRect(c.x-bw/2, c.y-12, bw*pct, bh);
+  }
+}
+
+// =====================================================================
+//  INPUT
+// =====================================================================
+let drawing = false, lastGX = -1, lastGY = -1;
+let currentEl = 'sand', brushRadius = 4;
+
+const elementMap = {
+  sand:SAND, water:WATER, stone:STONE, fire:FIRE, wood:WOOD, oil:OIL,
+  lava:LAVA, ice:ICE, snow:SNOW, acid:ACID, gunpowder:GUNPOWDER, steam:STEAM,
+  plant:PLANT, vine:VINE, fungus:FUNGUS, coral:CORAL, moss:MOSS, erase:EMPTY
+};
+const elColors = {
+  sand:'#c9b248',water:'#3070e0',stone:'#808085',wood:'#8B5E3C',fire:'#ff5010',
+  oil:'#6a5435',lava:'#d83800',ice:'#78c0e0',snow:'#c0d8f8',acid:'#60ee00',
+  gunpowder:'#484828',steam:'#90a8b8',plant:'#22a022',vine:'#167016',
+  fungus:'#9030b0',coral:'#f05040',moss:'#208020',
+  ant:'#9B3200',fish:'#FF8030',bird:'#C8DDFF',bug:'#3A7800',crab:'#DD3300',snail:'#A06820',
+  fox:'#D46010',frog:'#208040',shark:'#607080',worm:'#C87868',bee:'#F0C000',
+  erase:'#333'
+};
+
+function toGrid(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return [Math.floor((cx-r.left)*W/r.width), Math.floor((cy-r.top)*H/r.height)];
+}
+function toCanvasPx(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return [(cx-r.left)*canvas.width/r.width, (cy-r.top)*canvas.height/r.height];
+}
+
+function doPaint(cx, cy) {
+  if (CREATURE_ELS.has(currentEl)) {
+    const [px,py] = toCanvasPx(cx, cy);
+    spawnCreature(currentEl, px, py);
+    return;
+  }
+  const [gx,gy] = toGrid(cx, cy);
+  paintLine(lastGX<0?gx:lastGX, lastGY<0?gy:lastGY, gx, gy);
+  lastGX=gx; lastGY=gy;
+}
+
+function placeCells(cx, cy) {
+  const type = elementMap[currentEl];
+  const r = brushRadius;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (S.brushCircle && dx*dx + dy*dy > r*r) continue; // circle check
+    const gx=cx+dx, gy=cy+dy; if (!inB(gx,gy)) continue;
+    const solid = type===STONE||type===WOOD||type===ICE||type===EMPTY||
+                  type===PLANT||type===VINE||type===FUNGUS||type===CORAL||type===MOSS;
+    if (!solid && Math.random() > S.density) continue; // use S.density
+    let meta = 0;
+    if (type===FIRE)  meta = fireMeta();
+    if (type===STEAM) meta = steamMeta();
+    if (solid) setCell(gx,gy,type,meta);
+    else if (grid[idx(gx,gy)]===EMPTY) setCell(gx,gy,type,meta);
+  }
+}
+
+function paintLine(x0, y0, x1, y1) {
+  const steps = Math.max(Math.abs(x1-x0), Math.abs(y1-y0), 1);
+  for (let t = 0; t <= steps; t++)
+    placeCells(Math.round(x0+(x1-x0)*t/steps), Math.round(y0+(y1-y0)*t/steps));
+}
+
+canvas.addEventListener('mousedown', e => { e.preventDefault(); drawing=true; lastGX=-1; lastGY=-1; doPaint(e.clientX,e.clientY); });
+canvas.addEventListener('mousemove', e => { if (!drawing) return; doPaint(e.clientX,e.clientY); });
+window.addEventListener('mouseup',   () => { drawing=false; lastGX=-1; lastGY=-1; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('touchstart',  e => { e.preventDefault(); if(e.touches.length>1){drawing=false;return;} drawing=true; lastGX=-1; lastGY=-1; doPaint(e.touches[0].clientX,e.touches[0].clientY); }, {passive:false});
+canvas.addEventListener('touchmove',   e => { e.preventDefault(); if(!drawing||e.touches.length>1)return; doPaint(e.touches[0].clientX,e.touches[0].clientY); }, {passive:false});
+canvas.addEventListener('touchend',    () => { drawing=false; lastGX=-1; lastGY=-1; }, {passive:false});
+canvas.addEventListener('touchcancel', () => { drawing=false; }, {passive:false});
+
+// =====================================================================
+//  UI
+// =====================================================================
+document.querySelectorAll('.el-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.el-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentEl = btn.dataset.el;
+    updateDot();
+  });
+});
+function updateDot() {
+  const d = document.getElementById('dot');
+  const sz = Math.max(8, brushRadius*2.5)|0;
+  d.style.width = sz+'px'; d.style.height = sz+'px';
+  d.style.background = elColors[currentEl] || '#c9b458';
+}
+document.getElementById('brushSize').addEventListener('input', e => { brushRadius=parseInt(e.target.value); updateDot(); });
+updateDot();
+document.getElementById('clearBtn').addEventListener('click', () => { grid.fill(0); metadata.fill(0); creatures.length=0; FX.length=0; });
+let paused = false;
+document.getElementById('pauseBtn').addEventListener('click', () => { paused=!paused; document.getElementById('pauseBtn').textContent=paused?'▶':'⏸'; });
+
+window.addEventListener('keydown', e => {
+  const k = { s:'sand',w:'water',r:'stone',f:'fire',o:'oil',d:'wood',t:'steam',
+              a:'acid',l:'lava',i:'ice',n:'snow',g:'gunpowder',p:'plant',
+              v:'vine',u:'fungus',c:'coral',m:'moss',e:'erase',
+              '1':'ant','2':'fish','3':'bird','4':'bug','5':'crab','6':'snail',
+              '7':'fox','8':'frog','9':'shark','0':'worm' };
+  if (k[e.key]) { currentEl=k[e.key]; document.querySelectorAll('.el-btn').forEach(b=>b.classList.toggle('active',b.dataset.el===currentEl)); updateDot(); }
+  if (e.key===' ') { paused=!paused; document.getElementById('pauseBtn').textContent=paused?'▶':'⏸'; }
+});
+
+// =====================================================================
+//  MENU OPEN/CLOSE
+// =====================================================================
+document.getElementById('menuBtn').addEventListener('click', () => { document.getElementById('menu-overlay').classList.add('open'); });
+document.getElementById('menu-close').addEventListener('click', () => { document.getElementById('menu-overlay').classList.remove('open'); });
+document.getElementById('menu-overlay').addEventListener('click', e => { if(e.target===document.getElementById('menu-overlay')) document.getElementById('menu-overlay').classList.remove('open'); });
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+// =====================================================================
+//  SETTINGS EVENT HANDLERS
+// =====================================================================
+document.getElementById('set-speed').addEventListener('input', e => {
+  S.simSpeed = SPEEDS[+e.target.value];
+  document.getElementById('val-speed').textContent = S.simSpeed + '×';
+});
+document.getElementById('set-glow').addEventListener('change', e => { S.glow = e.target.checked; });
+document.querySelectorAll('#seg-brush .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#seg-brush .seg-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    S.brushCircle = btn.dataset.shape === 'circle';
+  });
+});
+document.getElementById('set-density').addEventListener('input', e => {
+  S.density = +e.target.value / 100;
+  document.getElementById('val-density').textContent = e.target.value + '%';
+});
+document.getElementById('set-fire').addEventListener('input', e => {
+  S.fireMult = +e.target.value / 3;
+  document.getElementById('val-fire').textContent = S.fireMult.toFixed(1) + '×';
+});
+document.getElementById('set-plant').addEventListener('input', e => {
+  S.growMult = +e.target.value / 3;
+  document.getElementById('val-plant').textContent = S.growMult.toFixed(1) + '×';
+});
+document.getElementById('set-fps').addEventListener('change', e => {
+  S.showFps = e.target.checked;
+  const el = document.getElementById('fps');
+  el.style.display = S.showFps ? 'block' : 'none';
+  if (!S.showFps) el.textContent = '';
+});
+
+// =====================================================================
+//  GUIDE DATA & BUILDER
+// =====================================================================
+const GUIDE_COMBOS = [
+  { em:'💥', desc:'Gunpowder + Fire / Lava', result:'EXPLOSION — clears area, spawns fire' },
+  { em:'🪨', desc:'Lava + Water / Ice / Snow', result:'Both solidify into Stone + Steam' },
+  { em:'♨️', desc:'Fire + Water', result:'Water evaporates to Steam' },
+  { em:'💧', desc:'Ice + Fire / Lava / Acid', result:'Melts into Water' },
+  { em:'🪨', desc:'Acid + Lava', result:'Both neutralised → Stone + Smoke' },
+  { em:'💧', desc:'Steam + Ice or natural decay', result:'Condenses back to Water' },
+  { em:'🌿', desc:'Plant + Water (any contact)', result:'Plant floods entire water body' },
+  { em:'💨', desc:'Acid + any organic', result:'Dissolves to Smoke' },
+  { em:'🦊', desc:'Fox + small creatures', result:'Fox hunts ants, crabs, snails, birds, worms, frogs' },
+  { em:'🦈', desc:'Shark in water', result:'Hunts fish, crabs, frogs, worms — apex predator' },
+  { em:'🐸', desc:'Frog near insects', result:'Hops to eat bugs, ants, worms, bees' },
+  { em:'🐝', desc:'Bee near plant/vine', result:'Pollinates — boosts local plant growth' },
+  { em:'🪱', desc:'Worm in sand', result:'Digs tunnels, surfaces when water touches it' },
+];
+
+const GUIDE_ELS = [
+  ['🟡','Sand','#2e2608','#c9b458','Particle','Falls and piles up. Sinks through liquids. Slides off slopes.','Acid • Lava (absorbed) • Explosion'],
+  ['❄️','Snow','#151c28','#a0c8ff','Particle','Falls gently. Melts into Water near any heat source.','Fire • Lava • Acid • Steam'],
+  ['💣','Gunpowder','#181810','#888','Particle','Falls like sand. Triggers a massive explosion on contact with heat.','Fire / Lava → 💥 Explosion'],
+  ['💧','Water','#07193a','#4090e0','Liquid','Flows and fills. Extinguishes fire. Evaporates to steam in extreme heat.','Fire → Steam  •  Acid (dilutes it away)'],
+  ['🛢','Oil','#1c1508','#b08040','Liquid','Flows slower than water. Floats. Extremely flammable — ignites whole pools.','Fire / Lava → Ignites into Fire'],
+  ['☣️','Acid','#081e00','#60ee00','Liquid','Corrosive. Dissolves stone, sand, wood, ice, and all organics. Bubbles visibly.','Lava → Stone + Smoke  •  Water → diluted'],
+  ['🌋','Lava','#2e0800','#e04000','Liquid','Slow molten rock. Ignites all flammables. Burns creatures instantly.','Water / Ice / Snow → Solidifies to Stone'],
+  ['🪨','Stone','#1a1a1e','#909095','Solid','Immovable. Withstands fire and lava. The hardest material.','Acid (slow) • Explosion (partial)'],
+  ['🪵','Wood','#271408','#8B5E3C','Solid','Burns well once ignited, sustaining fire for a long time.','Fire • Lava • Acid'],
+  ['🧊','Ice','#08202e','#78c0e0','Solid','Slowly freezes adjacent water. Cold enough to condense steam.','Fire • Lava • Steam • Acid → Water'],
+  ['🔥','Fire','#350800','#ff5010','Gas','Rises upward. Spreads to all flammable material. Produces smoke.','Water • Ice • Snow → Extinguished'],
+  ['♨️','Steam','#0e141a','#90a8b8','Gas','Rises and drifts. Condenses on ice. Naturally decays back to water.','Ice → Water instantly  •  Natural decay → Water'],
+  ['🌿','Plant','#072007','#22a022','Living','Grows in all directions. RAPIDLY floods entire water bodies. Absorbs water to fuel growth.','Fire • Lava • Acid'],
+  ['🍃','Vine','#051a05','#167016','Living','Drapes downward and slowly spreads sideways over time.','Fire • Lava • Acid'],
+  ['🍄','Fungus','#1a0a1e','#9030b0','Living','Spreads onto stone, wood and sand. Thrives in moisture. Emits faint purple glow.','Fire • Lava • Acid'],
+  ['🪸','Coral','#2a0a10','#f05040','Living','Grows upward inside water only. Builds branching reef structures.','Acid • Lava • Fire'],
+  ['🟢','Moss','#08180a','#208020','Living','Creeps across stone surfaces. Needs moisture to spread faster.','Fire • Lava • Acid'],
+  ['🐜','Ant','#1e0800','#9B3200','Creature','Walks on ground. Digs through sand. Eats plant. Flees predators. Jumps over obstacles.','Fire • Lava • Acid • Water (drowns)'],
+  ['🐟','Fish','#00101e','#FF8030','Creature','Swims freely in water. Hunts worms. Flees sharks. Suffocates out of water.','Fire • Lava • Acid • Air (suffocation timer)'],
+  ['🐦','Bird','#080818','#C8DDFF','Creature','Flies freely. Perches on surfaces. Hunts bugs, ants, worms, bees. Flees foxes.','Fire • Lava • Acid'],
+  ['🐛','Bug','#081000','#3A7800','Creature','Crawls on floors AND ceilings. Eats plant, vine, fungus and moss. Flees birds and frogs.','Fire • Lava • Acid • Water'],
+  ['🦀','Crab','#1e0800','#DD3300','Creature','Scuttles sideways. Hunts snails and worms. Flees sharks and foxes.','Fire • Lava • Acid • Deep water'],
+  ['🐌','Snail','#100a00','#A06820','Creature','Very slow. Eats moss, fungus and plant. Leaves a water slime trail. Flees predators.','Fire • Lava • Acid • Water (drowns)'],
+  ['🦊','Fox','#220a00','#D46010','Creature','Fast hunter. Chases ants, crabs, snails, birds, worms and frogs. Jumps obstacles.','Fire • Lava • Acid'],
+  ['🐸','Frog','#003010','#208040','Creature','Hops in bursts. Snaps up bugs, ants, worms and bees. Can swim. Flees foxes.','Fire • Lava • Acid'],
+  ['🦈','Shark','#101820','#607080','Creature','Apex water predator. Actively hunts fish, crabs, frogs and worms. Aggressive.','Fire • Lava • Acid • Out of water'],
+  ['🪱','Worm','#1e0c0a','#C87868','Creature','Burrows through sand, eating plant and moss as it tunnels. Surfaces when wet.','Fire • Lava • Acid • Everything hunts it'],
+  ['🐝','Bee','#1e1800','#F0C000','Creature','Gentle flier. Pollinates nearby plants (boosts growth). Flees birds and foxes.','Fire • Lava • Acid'],
+];
+
+function buildGuide() {
+  const container = document.getElementById('tab-guide');
+  // Combos section
+  let html = '<div class="guide-title">⚡ Reactions &amp; Combos</div><div class="combo-grid">';
+  for (const c of GUIDE_COMBOS) {
+    html += `<div class="combo-card"><div class="combo-em">${c.em}</div><div class="combo-desc">${c.desc}</div><div class="combo-result">${c.result}</div></div>`;
+  }
+  html += '</div>';
+  // Elements
+  const categories = ['Particle','Liquid','Solid','Gas','Living','Creature'];
+  const catLabels  = ['🟫 Particles','💦 Liquids','🧱 Solids','💨 Gases','🌱 Living & Growing','🐾 Creatures'];
+  for (let ci=0; ci<categories.length; ci++) {
+    const cat = categories[ci];
+    const els = GUIDE_ELS.filter(e => e[4]===cat);
+    if (!els.length) continue;
+    html += `<div class="guide-title">${catLabels[ci]}</div>`;
+    for (const [icon,name,bg,tc,type,desc,by] of els) {
+      html += `<div class="el-gc"><div class="el-gc-strip" style="background:${bg}"><span class="eicon">${icon}</span><span class="ename">${name}</span></div><div class="el-gc-body"><div class="el-gc-type" style="color:${tc}">${type}</div><div class="el-gc-desc">${desc}</div><div class="el-gc-by"><b>Destroyed by:</b> ${by}</div></div></div>`;
+    }
+  }
+  container.innerHTML = html;
+}
+
+// =====================================================================
+//  GAME LOOP  —  simAccum for variable speed
+// =====================================================================
+let lastTime = 0;
+let simAccum = 0, fpsCount = 0, fpsMs = 0, lastFps = 60;
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (ts - lastTime < 14) return; // ~60 fps cap
+  const dt = ts - lastTime; lastTime = ts;
+  fpsCount++; fpsMs += dt;
+  if (fpsMs >= 1000) {
+    lastFps = fpsCount; fpsCount = 0; fpsMs -= 1000;
+    if (S.showFps) document.getElementById('fps').textContent = lastFps + ' fps';
+  }
+  if (!paused) {
+    simAccum += S.simSpeed;
+    while (simAccum >= 1) { step(); simAccum -= 1; }
+  }
+  render();
+}
+
+window.addEventListener('load', () => { initGrid(); buildGuide(); requestAnimationFrame(loop); });
+window.addEventListener('resize', () => { initGrid(); creatures.length = 0; FX.length = 0; });
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+</body>
+</html>
